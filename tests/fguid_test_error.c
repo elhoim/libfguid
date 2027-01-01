@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -107,6 +108,122 @@ int fguid_test_error_backtrace_sprint(
 	return( 1 );
 }
 
+/* Tests the libfguid_error_sprint and libfguid_error_backtrace_sprint functions with an error that consists of 2 messages
+ * Returns 1 if successful or 0 if not
+ */
+int fguid_test_error_with_error_set(
+     void )
+{
+	char string[ 512 ];
+
+	const char first_message[] = "libfguid_identifier_copy_from_utf8_string_with_index: invalid identifier.";
+	const char last_message[]  = "libfguid_identifier_copy_from_utf8_string: unable to copy identifier from UTF-8 string.";
+	libfguid_error_t *error    = NULL;
+	int print_count            = 0;
+	int result                 = 0;
+
+	/* Initialize test
+	 */
+	result = libfguid_identifier_copy_from_utf8_string(
+	          NULL,
+	          NULL,
+	          0,
+	          LIBFGUID_STRING_FORMAT_FLAG_USE_LOWER_CASE,
+	          &error );
+
+	FGUID_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FGUID_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	/* Test printing the last message
+	 */
+	print_count = libfguid_error_sprint(
+	               error,
+	               string,
+	               512 );
+
+	FGUID_TEST_ASSERT_GREATER_THAN_INT(
+	 "print_count",
+	 print_count,
+	 0 );
+
+	result = memory_compare(
+	          string,
+	          last_message,
+	          sizeof( last_message ) );
+
+	FGUID_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libfguid_error_sprint(
+	          error,
+	          string,
+	          1 );
+
+	FGUID_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	/* Test printing all messages, which starts with the first message and is longer than the last message
+	 */
+	result = libfguid_error_backtrace_sprint(
+	          error,
+	          string,
+	          512 );
+
+	FGUID_TEST_ASSERT_GREATER_THAN_INT(
+	 "result",
+	 result,
+	 print_count );
+
+	result = memory_compare(
+	          string,
+	          first_message,
+	          sizeof( first_message ) - 1 );
+
+	FGUID_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libfguid_error_backtrace_sprint(
+	          error,
+	          string,
+	          1 );
+
+	FGUID_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	/* Clean up
+	 */
+	libfguid_error_free(
+	 &error );
+
+	FGUID_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libfguid_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -141,6 +258,10 @@ int main(
 	FGUID_TEST_RUN(
 	 "libfguid_error_backtrace_sprint",
 	 fguid_test_error_backtrace_sprint );
+
+	FGUID_TEST_RUN(
+	 "libfguid_error_with_error_set",
+	 fguid_test_error_with_error_set );
 
 	return( EXIT_SUCCESS );
 
